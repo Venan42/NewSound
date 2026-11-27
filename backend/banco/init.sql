@@ -64,6 +64,20 @@ CREATE TABLE itens_compra (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
+-- Carrinho: itens que o usuário colocou e ainda não comprou. Uma linha por
+-- unidade (o mesmo equipamento pode se repetir). 
+-- ---------------------------------------------------------------------
+CREATE TABLE carrinho_itens (
+  id             INT AUTO_INCREMENT PRIMARY KEY,
+  usuario_email  VARCHAR(150) NOT NULL,
+  equipamento_id INT          NOT NULL,
+  adicionado_em  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_carrinho_equipamento
+    FOREIGN KEY (equipamento_id) REFERENCES equipamentos (id),
+  INDEX idx_carrinho_usuario (usuario_email)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
 -- Carga inicial: equipamentos
 -- ---------------------------------------------------------------------
 INSERT INTO equipamentos (id, tipo, titulo, preco, descricao, especificacoes, imagem) VALUES

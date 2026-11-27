@@ -1,8 +1,8 @@
-"""
-Acesso ao MySQL, compartilhado pelos serviços.
+"""Acesso ao MySQL, compartilhado pelos serviços.
 """
 import os
 from contextlib import contextmanager
+from typing import Any, Iterator, cast
 
 import mysql.connector
 
@@ -18,16 +18,14 @@ def conectar():
     return mysql.connector.connect(**CONFIG_BANCO)
 
 
-def consultar(sql, parametros=()):
-    """
-    Executa um SELECT e devolve uma lista de dicionários.
-    """
+def consultar(sql: str, parametros: tuple = ()) -> list[dict[str, Any]]:
+    """Executa um SELECT (sempre parametrizado) e devolve uma lista de dicionários."""
     conexao = conectar()
     try:
         cursor = conexao.cursor(dictionary=True)
         try:
             cursor.execute(sql, parametros)
-            return cursor.fetchall()
+            return cast(list[dict[str, Any]], cursor.fetchall())
         finally:
             cursor.close()
     finally:
@@ -35,10 +33,9 @@ def consultar(sql, parametros=()):
 
 
 @contextmanager
-def transacao():
-    """
-    Para escritas. Entrega um cursor; faz commit ao sair do bloco `with`
-    e rollback se qualquer erro acontecer.
+def transacao() -> Iterator[Any]:
+    """Para escritas. Entrega um cursor; faz commit ao sair do bloco `with`
+    e rollback se qualquer erro acontecer, então a operação é tudo-ou-nada.
     """
     conexao = conectar()
     cursor = conexao.cursor(dictionary=True)

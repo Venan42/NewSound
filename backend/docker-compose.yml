@@ -24,15 +24,11 @@ services:
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     ports:
-      - "5004:3306"
+      - "5011:3306"
     volumes:
       - dados_banco:/var/lib/mysql
-      # roda uma única vez, quando o volume está vazio
       - ./banco/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      # -h 127.0.0.1 (TCP) é proposital: durante a execução do init.sql o MySQL
-      # só aceita conexões por socket local, então o banco só fica "healthy"
-      # quando as tabelas e os dados já estão prontos.
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 5s
       timeout: 5s
@@ -41,11 +37,12 @@ services:
 
   # ------------------------------------------------------------------
   # Serviços web (um serviço = um container)
+  # Contexto de build = raiz do backend, para os Dockerfiles enxergarem o core/
   # ------------------------------------------------------------------
   equipamentos:
     build:
       context: .
-      dockerfile: equipamentos/Dockerfile
+      dockerfile: servicos/equipamentos/Dockerfile
     container_name: equipamentos_newsound
     hostname: equipamentos
     restart: always
@@ -59,7 +56,7 @@ services:
   comentarios:
     build:
       context: .
-      dockerfile: comentarios/Dockerfile
+      dockerfile: servicos/comentarios/Dockerfile
     container_name: comentarios_newsound
     hostname: comentarios
     restart: always
@@ -73,8 +70,8 @@ services:
   compras:
     build:
       context: .
-      dockerfile: compras/Dockerfile
-    container_name: compras
+      dockerfile: servicos/compras/Dockerfile
+    container_name: compras_newsound
     hostname: compras
     restart: always
     environment: *ambiente-banco
@@ -93,7 +90,7 @@ services:
     hostname: arquivos
     restart: always
     ports:
-      - "5005:80"
+      - "5010:80"
     volumes:
       - ./imagens:/usr/share/nginx/html:ro
 

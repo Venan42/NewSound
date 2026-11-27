@@ -1,0 +1,6 @@
+# Fora do contexto de build (as imagens e o SQL são montados como volume, não copiados)
+imagens
+banco
+.env
+.venv
+**/__pycache__

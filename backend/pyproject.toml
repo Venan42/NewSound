@@ -1,0 +1,10 @@
+[project]
+name = "NewSound"
+version = "0.1.0"
+description = "Loja de equipamentos musicais"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "flask>=3.1.3",
+    "mysql-connector-python>=26.10.0",
+]

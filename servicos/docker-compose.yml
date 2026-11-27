@@ -1,1 +1,101 @@
-#
+name: newsound
+
+# Variáveis de conexão com o banco, compartilhadas pelos 3 serviços.
+# (os serviços usam um usuário próprio do banco, não o root)
+x-ambiente-banco: &ambiente-banco
+  DB_HOST: banco
+  DB_NAME: ${MYSQL_DATABASE}
+  DB_USER: ${MYSQL_USER}
+  DB_PASSWORD: ${MYSQL_PASSWORD}
+
+services:
+  # ------------------------------------------------------------------
+  # Banco de dados
+  # ------------------------------------------------------------------
+  banco:
+    image: mysql:8.4
+    container_name: banco_newsound
+    hostname: banco
+    restart: always
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "5004:3306"
+    volumes:
+      - dados_banco:/var/lib/mysql
+      # roda uma única vez, quando o volume está vazio
+      - ./banco/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # -h 127.0.0.1 (TCP) é proposital: durante a execução do init.sql o MySQL
+      # só aceita conexões por socket local, então o banco só fica "healthy"
+      # quando as tabelas e os dados já estão prontos.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  # ------------------------------------------------------------------
+  # Serviços web (um serviço = um container)
+  # ------------------------------------------------------------------
+  equipamentos:
+    build:
+      context: .
+      dockerfile: equipamentos/Dockerfile
+    container_name: equipamentos_newsound
+    hostname: equipamentos
+    restart: always
+    environment: *ambiente-banco
+    ports:
+      - "5001:5000"
+    depends_on:
+      banco:
+        condition: service_healthy
+
+  comentarios:
+    build:
+      context: .
+      dockerfile: comentarios/Dockerfile
+    container_name: comentarios_newsound
+    hostname: comentarios
+    restart: always
+    environment: *ambiente-banco
+    ports:
+      - "5002:5000"
+    depends_on:
+      banco:
+        condition: service_healthy
+
+  compras:
+    build:
+      context: .
+      dockerfile: compras/Dockerfile
+    container_name: compras
+    hostname: compras
+    restart: always
+    environment: *ambiente-banco
+    ports:
+      - "5003:5000"
+    depends_on:
+      banco:
+        condition: service_healthy
+
+  # ------------------------------------------------------------------
+  # Servidor de arquivos (imagens dos equipamentos)
+  # ------------------------------------------------------------------
+  arquivos:
+    image: nginx:alpine
+    container_name: arquivos_newsound
+    hostname: arquivos
+    restart: always
+    ports:
+      - "5005:80"
+    volumes:
+      - ./imagens:/usr/share/nginx/html:ro
+
+volumes:
+  dados_banco:

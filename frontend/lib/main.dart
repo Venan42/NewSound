@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
+import 'api/servicos.dart';
 import 'gerenciador_estado.dart';
 import 'login/usuario.dart';
 import 'telas/equipamentos.dart';
@@ -113,9 +114,18 @@ class TelaPrincipal extends StatelessWidget {
                 ? Icons.account_circle
                 : Icons.account_circle_outlined,
           ),
-          onSelected: (opcao) {
+          onSelected: (opcao) async {
+            final mensagens = ScaffoldMessenger.of(context);
             if (opcao == 'login') {
-              estado.login(usuarioMock);
+              try {
+                await estado.login(usuarioMock);
+              } on ErroServico catch (e) {
+                mensagens.showSnackBar(
+                  SnackBar(
+                    content: Text('Não foi possível carregar seus dados: ${e.mensagem}'),
+                  ),
+                );
+              }
             } else {
               estado.logout();
             }

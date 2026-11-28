@@ -17,6 +17,10 @@ class Usuario {
   void adicionarCompras(List<dynamic> carrinho) {
     _compras.addAll(carrinho);
   }
+
+  void definirCompras(List<dynamic> compras) {
+    _compras = List<dynamic>.from(compras);
+  }
 }
 
 final Usuario usuarioMock = Usuario("Usuário Mock", "mock@email.com");

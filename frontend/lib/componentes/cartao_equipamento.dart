@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:new_sound/componentes/avaliacao_estrelas.dart';
+import 'package:new_sound/componentes/imagem_equipamento.dart';
+import 'package:new_sound/utilitarios/formatacao.dart';
 
 class CartaoEquipamento extends StatelessWidget {
   final Map<String, dynamic> equipamento;
-  final double mediaAvaliacoes;
-  final int totalAvaliacoes;
   final VoidCallback onTap;
 
   const CartaoEquipamento({
     super.key,
     required this.equipamento,
-    required this.mediaAvaliacoes,
-    required this.totalAvaliacoes,
     required this.onTap,
   });
 
@@ -39,15 +37,7 @@ class CartaoEquipamento extends StatelessWidget {
                 width: double.infinity,
                 color: Colors.white,
                 padding: const EdgeInsets.all(6),
-                child: Image.asset(
-                  equipamento['imagem'] ?? 'assets/imgs/produto.jpeg',
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.music_note,
-                    size: 40,
-                    color: Colors.grey,
-                  ),
-                ),
+                child: ImagemEquipamento(arquivo: equipamento['imagem']),
               ),
             ),
             // Textos
@@ -77,13 +67,13 @@ class CartaoEquipamento extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   AvaliacaoEstrelas(
-                    media: mediaAvaliacoes,
-                    total: totalAvaliacoes,
+                    media: (equipamento['media'] as num).toDouble(),
+                    total: equipamento['total_avaliacoes'] as int,
                     tamanho: 13,
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    equipamento['preco'] ?? '',
+                    formatarPreco(equipamento['preco'] as num),
                     style: TextStyle(
                       color: cores.secondary,
                       fontWeight: FontWeight.bold,

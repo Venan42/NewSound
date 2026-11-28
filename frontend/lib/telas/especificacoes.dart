@@ -1,10 +1,136 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:new_sound/api/servicos.dart';
 import 'package:new_sound/componentes/avaliacao_estrelas.dart';
+import 'package:new_sound/componentes/imagem_equipamento.dart';
 import 'package:new_sound/gerenciador_estado.dart';
+import 'package:new_sound/utilitarios/formatacao.dart';
 
-class Especificacoes extends StatelessWidget {
+class Especificacoes extends StatefulWidget {
   const Especificacoes({super.key});
+
+  @override
+  State<Especificacoes> createState() => _EspecificacoesState();
+}
+
+class _EspecificacoesState extends State<Especificacoes> {
+  static const int _tamanhoPaginaComentarios = 5;
+
+  final ScrollController _controle = ScrollController();
+  late final int _id;
+
+  // Equipamento
+  Map<String, dynamic>? _equipamento;
+  bool _carregandoEquipamento = true;
+  String? _erroEquipamento;
+
+  // Comentários (lazy-loading)
+  final List<Map<String, dynamic>> _comentarios = [];
+  bool _carregandoComentarios = false;
+  bool _temMaisComentarios = true;
+  String? _erroComentarios;
+
+  @override
+  void initState() {
+    super.initState();
+    _id = context.read<GerenciadorEstado>().idEquipamento;
+    _controle.addListener(_carregarComentariosSeNecessario);
+
+    _carregarEquipamento();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _carregarMaisComentarios();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _carregarEquipamento() async {
+    try {
+      final dados = await Servicos.getEquipamento(_id);
+      if (!mounted) return;
+      setState(() {
+        _equipamento = dados;
+        _carregandoEquipamento = false;
+      });
+    } on ErroServico catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _erroEquipamento = e.mensagem;
+        _carregandoEquipamento = false;
+      });
+    }
+  }
+
+  Future<void> _carregarMaisComentarios() async {
+    if (_carregandoComentarios || !_temMaisComentarios) return;
+
+    setState(() {
+      _carregandoComentarios = true;
+      _erroComentarios = null;
+    });
+
+    try {
+      final antesDe =
+          _comentarios.isEmpty ? 0 : _comentarios.last['id'] as int;
+      final pagina = await Servicos.listarComentarios(
+        equipamento: _id,
+        antesDe: antesDe,
+        limite: _tamanhoPaginaComentarios,
+      );
+      if (!mounted) return;
+      setState(() {
+        _comentarios.addAll(pagina);
+        _temMaisComentarios = pagina.length >= _tamanhoPaginaComentarios;
+        _carregandoComentarios = false;
+      });
+    } on ErroServico catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _erroComentarios = e.mensagem;
+        _carregandoComentarios = false;
+      });
+    }
+  }
+
+  /// Pede mais comentários quando falta pouco para o fim da tela (e também
+  /// se o conteúdo ainda cabe inteiro na janela, sem rolagem).
+  void _carregarComentariosSeNecessario() {
+    if (!mounted || !_controle.hasClients || _erroComentarios != null) return;
+    if (_controle.position.extentAfter < 300) {
+      _carregarMaisComentarios();
+    }
+  }
+
+  Future<void> _adicionarAoCarrinho(GerenciadorEstado estado) async {
+    final mensagens = ScaffoldMessenger.of(context);
+    try {
+      await estado.adicionarCarrinho(_id);
+      mensagens.showSnackBar(
+        const SnackBar(content: Text('Equipamento adicionado ao carrinho!')),
+      );
+    } on ErroServico catch (e) {
+      mensagens.showSnackBar(SnackBar(content: Text(e.mensagem)));
+    }
+  }
+
+  /// Chamado depois que um comentário foi salvo no servidor.
+  Future<void> _aoPublicar(Map<String, dynamic> comentario) async {
+    setState(() => _comentarios.insert(0, comentario));
+
+    // Média e total mudaram: atualiza esta tela e o cartão do catálogo.
+    try {
+      final atualizado = await Servicos.getEquipamento(_id);
+      if (!mounted) return;
+      setState(() => _equipamento = atualizado);
+      context.read<GerenciadorEstado>().atualizarEquipamentoNoCatalogo(atualizado);
+    } on ErroServico {
+      // O comentário já está salvo; só não deu para atualizar a média agora.
+    }
+  }
 
   Widget _titulo(String texto, Color cor) => Padding(
         padding: const EdgeInsets.only(top: 20, bottom: 8),
@@ -18,33 +144,76 @@ class Especificacoes extends StatelessWidget {
         ),
       );
 
+  Widget _rodapeComentarios() {
+    if (_erroComentarios != null) {
+      return Column(
+        children: [
+          Text(_erroComentarios!, textAlign: TextAlign.center),
+          TextButton(
+            onPressed: _carregarMaisComentarios,
+            child: const Text('Tentar novamente'),
+          ),
+        ],
+      );
+    }
+    if (_carregandoComentarios) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    return const SizedBox(height: 8);
+  }
+
   @override
   Widget build(BuildContext context) {
     final estado = context.watch<GerenciadorEstado>();
     final cores = Theme.of(context).colorScheme;
-    final id = estado.idEquipamento;
-    final equipamento = estado.equipamentoPorId(id);
 
+    // Depois de cada reconstrução, confere se ainda é preciso carregar mais.
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _carregarComentariosSeNecessario());
+
+    if (_carregandoEquipamento) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final equipamento = _equipamento;
     if (equipamento == null) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Text('Equipamento não encontrado.'),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => estado.exibirEquipamentos(),
-              child: const Text('Voltar'),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_erroEquipamento ?? 'Equipamento não encontrado.',
+                  textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () {
+                  setState(() {
+                    _carregandoEquipamento = true;
+                    _erroEquipamento = null;
+                  });
+                  _carregarEquipamento();
+                },
+                child: const Text('Tentar novamente'),
+              ),
+              TextButton(
+                onPressed: () => estado.exibirEquipamentos(),
+                child: const Text('Voltar'),
+              ),
+            ],
+          ),
         ),
       );
     }
 
-    final comentarios = estado.comentariosDe(id);
-    final comprou = estado.usuarioComprou(id);
+    final totalAvaliacoes = equipamento['total_avaliacoes'] as int;
+    final comprou = estado.usuarioComprou(_id);
 
     return SingleChildScrollView(
+      controller: _controle,
       padding: const EdgeInsets.all(16.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,14 +233,9 @@ class Especificacoes extends StatelessWidget {
               border: Border.all(color: cores.primary.withValues(alpha: 0.2)),
             ),
             padding: const EdgeInsets.all(8),
-            child: Image.asset(
-              equipamento['imagem'] ?? '',
-              fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) => const Icon(
-                Icons.music_note,
-                size: 60,
-                color: Colors.grey,
-              ),
+            child: ImagemEquipamento(
+              arquivo: equipamento['imagem'],
+              tamanhoIcone: 60,
             ),
           ),
           const SizedBox(height: 16),
@@ -91,13 +255,13 @@ class Especificacoes extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           AvaliacaoEstrelas(
-            media: estado.mediaAvaliacoes(id),
-            total: estado.totalAvaliacoes(id),
+            media: (equipamento['media'] as num).toDouble(),
+            total: totalAvaliacoes,
             tamanho: 18,
           ),
           const SizedBox(height: 8),
           Text(
-            equipamento['preco'] ?? '',
+            formatarPreco(equipamento['preco'] as num),
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.bold,
@@ -107,20 +271,15 @@ class Especificacoes extends StatelessWidget {
           _titulo('Descrição', cores.primary),
           Text(equipamento['descricao'] ?? ''),
           _titulo('Especificações técnicas', cores.primary),
-          Text(equipamento['especificacoes'] ?? '', style: const TextStyle(height: 1.5)),
+          Text(
+            equipamento['especificacoes'] ?? '',
+            style: const TextStyle(height: 1.5),
+          ),
           const SizedBox(height: 24),
           Center(
             child: ElevatedButton.icon(
-              onPressed: estado.estaLogado
-                  ? () {
-                      estado.adicionarCarrinho(id);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Equipamento adicionado ao carrinho!'),
-                        ),
-                      );
-                    }
-                  : null,
+              onPressed:
+                  estado.estaLogado ? () => _adicionarAoCarrinho(estado) : null,
               icon: const Icon(Icons.shopping_cart),
               label: const Text('Adicionar ao Carrinho'),
               style: ElevatedButton.styleFrom(
@@ -141,7 +300,7 @@ class Especificacoes extends StatelessWidget {
             ),
           const Divider(height: 40),
           Text(
-            'Comentários (${comentarios.length})',
+            'Comentários ($totalAvaliacoes)',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -151,7 +310,7 @@ class Especificacoes extends StatelessWidget {
           const SizedBox(height: 8),
           // Só quem comprou o produto pode comentar
           if (comprou)
-            _FormularioComentario(idEquipamento: id)
+            _FormularioComentario(idEquipamento: _id, onPublicado: _aoPublicar)
           else
             Text(
               estado.estaLogado
@@ -160,7 +319,7 @@ class Especificacoes extends StatelessWidget {
               style: const TextStyle(color: Colors.black54),
             ),
           const SizedBox(height: 8),
-          for (final c in comentarios)
+          for (final c in _comentarios)
             Card(
               elevation: 0,
               color: cores.primary.withValues(alpha: 0.05),
@@ -176,8 +335,7 @@ class Especificacoes extends StatelessWidget {
                         Expanded(
                           child: Text(
                             c['usuario'] ?? '',
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                         ),
                         AvaliacaoEstrelas(
@@ -194,6 +352,7 @@ class Especificacoes extends StatelessWidget {
                 ),
               ),
             ),
+          _rodapeComentarios(),
         ],
       ),
     );
@@ -202,7 +361,12 @@ class Especificacoes extends StatelessWidget {
 
 class _FormularioComentario extends StatefulWidget {
   final int idEquipamento;
-  const _FormularioComentario({required this.idEquipamento});
+  final Future<void> Function(Map<String, dynamic> comentario) onPublicado;
+
+  const _FormularioComentario({
+    required this.idEquipamento,
+    required this.onPublicado,
+  });
 
   @override
   State<_FormularioComentario> createState() => _FormularioComentarioState();
@@ -211,6 +375,7 @@ class _FormularioComentario extends StatefulWidget {
 class _FormularioComentarioState extends State<_FormularioComentario> {
   final TextEditingController _controle = TextEditingController();
   int _nota = 5;
+  bool _enviando = false;
 
   @override
   void dispose() {
@@ -218,22 +383,40 @@ class _FormularioComentarioState extends State<_FormularioComentario> {
     super.dispose();
   }
 
-  void _publicar() {
+  Future<void> _publicar() async {
+    final mensagens = ScaffoldMessenger.of(context);
+    final usuario = context.read<GerenciadorEstado>().usuario;
     final texto = _controle.text.trim();
+
+    if (usuario == null) return;
     if (texto.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      mensagens.showSnackBar(
         const SnackBar(content: Text('Escreva um comentário antes de publicar.')),
       );
       return;
     }
-    context
-        .read<GerenciadorEstado>()
-        .adicionarComentario(widget.idEquipamento, _nota, texto);
-    _controle.clear();
-    setState(() => _nota = 5);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Comentário publicado!')),
-    );
+
+    setState(() => _enviando = true);
+    try {
+      final comentario = await Servicos.adicionarComentario(
+        equipamentoId: widget.idEquipamento,
+        nome: usuario.nome,
+        email: usuario.email,
+        nota: _nota,
+        texto: texto,
+      );
+      if (!mounted) return;
+      _controle.clear();
+      setState(() => _nota = 5);
+      mensagens.showSnackBar(
+        const SnackBar(content: Text('Comentário publicado!')),
+      );
+      await widget.onPublicado(comentario);
+    } on ErroServico catch (e) {
+      mensagens.showSnackBar(SnackBar(content: Text(e.mensagem)));
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
   }
 
   @override
@@ -268,8 +451,14 @@ class _FormularioComentarioState extends State<_FormularioComentario> {
         Align(
           alignment: Alignment.centerRight,
           child: ElevatedButton(
-            onPressed: _publicar,
-            child: const Text('Publicar'),
+            onPressed: _enviando ? null : _publicar,
+            child: _enviando
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Publicar'),
           ),
         ),
       ],

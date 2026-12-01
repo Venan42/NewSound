@@ -65,8 +65,8 @@ class GerenciadorEstado extends ChangeNotifier {
         limite: tamanhoPaginaEquipamentos,
       );
       _equipamentos.addAll(pagina);
-      if (pagina.length < tamanhoPaginaEquipamentos) {
-        _temMaisEquipamentos = false;
+      if (pagina.isEmpty) {
+        _temMaisEquipamentos = false; 
       }
     } on ErroServico catch (e) {
       _erroEquipamentos = e.mensagem;
@@ -76,20 +76,22 @@ class GerenciadorEstado extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Depois de um novo comentário, atualiza média e total do cartão no catálogo.
   void atualizarEquipamentoNoCatalogo(Map<String, dynamic> atualizado) {
-    final indice = _equipamentos.indexWhere((e) => e['id'] == atualizado['id']);
-    if (indice == -1) return;
-
-    _equipamentos[indice] = {
-      ..._equipamentos[indice],
-      'media': atualizado['media'],
-      'total_avaliacoes': atualizado['total_avaliacoes'],
-    };
-    notifyListeners();
+    var mudou = false;
+    for (var i = 0; i < _equipamentos.length; i++) {
+      if (_equipamentos[i]['id'] == atualizado['id']) {
+        _equipamentos[i] = {
+          ..._equipamentos[i],
+          'media': atualizado['media'],
+          'total_avaliacoes': atualizado['total_avaliacoes'],
+        };
+        mudou = true;
+      }
+    }
+    if (mudou) notifyListeners();
   }
 
-  // ---------------- Login (continua simulado, como no projeto de referência) ----------------
+  // ---------------- Login (continua simulado) ----------------
   Usuario? _usuario;
   Usuario? get usuario => _usuario;
 

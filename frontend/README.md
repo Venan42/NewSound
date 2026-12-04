@@ -13,8 +13,6 @@ Aplicativo **Flutter/Dart** do NewSound. Consome os serviços web do [back-end](
 | **http** | Chamadas REST ao back-end |
 | **flutter_svg** | Ícones vetoriais da interface |
 
-> O código importa `package:http/http.dart`; confirme que `http` está listado em `dependencies` no `pubspec.yaml` (`flutter pub add http`).
-
 ---
 
 ## 📁 Estrutura de `lib/`
@@ -115,8 +113,6 @@ O endereço do servidor é escolhido assim:
 flutter run                                   # emulador Android ou desktop
 flutter run --dart-define=SERVIDOR=192.168.0.10   # celular físico (IP do PC na rede)
 ```
-
-No celular físico, o aparelho e o computador devem estar na **mesma rede** e o firewall do computador deve permitir as portas 5001, 5002, 5003 e 5010.
 
 ## 🚀 Como rodar
 

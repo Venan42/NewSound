@@ -63,7 +63,7 @@ O app nunca baixa a lista inteira; pede uma página por vez conforme o usuário 
 
 **Catálogo (`telas/equipamentos.dart`)**
 - Páginas de **6** equipamentos: `GET /equipamentos?ultimo_id=<id do último>&limite=6`.
-- Quando faltam menos de **300 px** para o fim da rolagem (`extentAfter < 300`), pede a próxima página. Também pede mais se a primeira página não encher a tela.
+- A próxima página só é pedida quando o **último item da lista é alcançado**: o grid constrói o último card e aciona a chamada. Como o grid usa `cacheExtent: 0`, não há pré-carregamento fora da tela, então isso acontece quando o último card aparece. Uma trava garante um único pedido por tamanho de lista. Se a primeira página não encher a tela, o último item já é construído e a próxima página é pedida em seguida.
 - `carregarMaisEquipamentos()` ignora chamadas enquanto já está carregando.
 - A posição da rolagem é guardada no estado, então o usuário volta ao mesmo ponto ao retornar do detalhe.
 - Rodapé com indicador de carregamento e, em caso de falha, mensagem com botão **"Tentar novamente"**.

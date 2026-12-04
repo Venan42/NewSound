@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import 'package:new_sound/componentes/cartao_equipamento.dart';
 import 'package:new_sound/gerenciador_estado.dart';
@@ -13,6 +14,11 @@ class Equipamentos extends StatefulWidget {
 class _EquipamentosState extends State<Equipamentos> {
   late final ScrollController _controle;
 
+  /// Tamanho da lista no momento em que a última página foi pedida.
+  /// Garante UM pedido por "último item alcançado": só pede de novo
+  /// quando a lista crescer e o novo último item for alcançado.
+  int _tamanhoJaSolicitado = -1;
+
   @override
   void initState() {
     super.initState();
@@ -20,7 +26,14 @@ class _EquipamentosState extends State<Equipamentos> {
 
     // Volta para onde o usuário estava quando retorna do detalhe
     _controle = ScrollController(initialScrollOffset: estado.posicaoCatalogo)
-      ..addListener(_aoRolar);
+      ..addListener(_guardarPosicao);
+
+    // Primeira página (só se a lista ainda está vazia)
+    if (estado.equipamentos.isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) estado.carregarMaisEquipamentos();
+      });
+    }
   }
 
   @override
@@ -29,28 +42,26 @@ class _EquipamentosState extends State<Equipamentos> {
     super.dispose();
   }
 
-  void _aoRolar() {
+  /// Só guarda a posição da rolagem. NÃO chama a API.
+  void _guardarPosicao() {
     context.read<GerenciadorEstado>().posicaoCatalogo = _controle.offset;
-    _carregarSeNecessario();
   }
 
-  /// Lazy-loading: pede a próxima página quando falta pouco para o fim da
-  /// lista. Também cobre o caso de a primeira página não encher a tela
-  /// (janela grande), em que o usuário nem teria como rolar.
-  void _carregarSeNecessario() {
-    if (!mounted) return;
-    final estado = context.read<GerenciadorEstado>();
+  /// Lazy-loading: chamado pelo builder do grid para cada item construído.
+  /// Só pede a próxima página quando o ÚLTIMO item da lista é alcançado.
+  void _pedirMaisSeForOUltimo(GerenciadorEstado estado, int index) {
+    final total = estado.equipamentos.length;
 
-    if (estado.erroEquipamentos != null) return; // espera o "tentar novamente"
+    if (index != total - 1) return; // não é o último item
+    if (total == _tamanhoJaSolicitado) return; // já pediu para este tamanho
+    if (estado.carregandoEquipamentos) return;
+    if (estado.erroEquipamentos != null) return; // espera "Tentar novamente"
 
-    if (estado.equipamentos.isEmpty) {
-      estado.carregarMaisEquipamentos(); // primeira página
-      return;
-    }
-
-    if (_controle.hasClients && _controle.position.extentAfter < 300) {
-      estado.carregarMaisEquipamentos();
-    }
+    _tamanhoJaSolicitado = total;
+    // Adiado para depois do frame: carregarMais notifica listeners.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) estado.carregarMaisEquipamentos();
+    });
   }
 
   Widget _mensagemErro(GerenciadorEstado estado) {
@@ -89,9 +100,6 @@ class _EquipamentosState extends State<Equipamentos> {
   Widget build(BuildContext context) {
     final estado = context.watch<GerenciadorEstado>();
 
-    // Depois de cada reconstrução, confere se ainda é preciso carregar mais.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _carregarSeNecessario());
-
     if (estado.equipamentos.isEmpty) {
       if (estado.erroEquipamentos != null) {
         return Center(child: _mensagemErro(estado));
@@ -104,6 +112,7 @@ class _EquipamentosState extends State<Equipamentos> {
 
     return CustomScrollView(
       controller: _controle,
+      scrollCacheExtent: ScrollCacheExtent.pixels(0),
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.all(12.0),
@@ -116,6 +125,8 @@ class _EquipamentosState extends State<Equipamentos> {
             ),
             delegate: SliverChildBuilderDelegate(
               (context, index) {
+                _pedirMaisSeForOUltimo(estado, index);
+
                 final equipamento = estado.equipamentos[index];
                 final id = equipamento['id'] as int;
                 return CartaoEquipamento(

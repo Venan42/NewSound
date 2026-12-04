@@ -51,15 +51,6 @@ docker compose up --build         # primeiro plano (logs na tela)
 # ou: docker compose up --build -d
 ```
 
-Comandos úteis:
-
-```bash
-docker compose ps                 # estado dos containers
-docker compose logs -f equipamentos
-docker compose down               # para e remove os containers (mantém os dados)
-docker compose down -v            # idem, apagando também o banco
-```
-
 ### Variáveis de ambiente (`.env`)
 
 | Variável | Valor de exemplo | Uso |
@@ -69,7 +60,7 @@ docker compose down -v            # idem, apagando também o banco
 | `MYSQL_USER` | `newsound` | Usuário usado pelos serviços |
 | `MYSQL_PASSWORD` | `newsound123` | Senha desse usuário |
 
-Dentro do Compose, os serviços recebem `DB_HOST=banco`, `DB_NAME`, `DB_USER` e `DB_PASSWORD` (derivados das variáveis acima). Os valores do `.env.example` são de **desenvolvimento acadêmico**; não use em produção.
+Dentro do Compose, os serviços recebem `DB_HOST=banco`, `DB_NAME`, `DB_USER` e `DB_PASSWORD` (derivados das variáveis acima). 
 
 ### Recriar o banco
 
@@ -321,36 +312,6 @@ Ids dos equipamentos já comprados, um por unidade comprada.
 ```json
 { "itens": [3, 3, 8] }
 ```
-
----
-
-## 🧪 Testes rápidos com `curl`
-
-```bash
-# catálogo (primeira página e depois a "volta")
-curl "http://localhost:5001/equipamentos?ultimo_id=0&limite=6"
-curl "http://localhost:5001/equipamentos?ultimo_id=12&limite=6"
-
-# detalhe
-curl http://localhost:5001/equipamentos/1
-
-# comentários (mais recentes primeiro)
-curl "http://localhost:5002/comentarios?equipamento=1&limite=5"
-
-# adicionar ao carrinho e comprar
-curl -X POST http://localhost:5003/carrinho \
-  -H "Content-Type: application/json" \
-  -d '{"email":"mock@email.com","equipamento_id":3}'
-curl -X POST http://localhost:5003/compras \
-  -H "Content-Type: application/json" \
-  -d '{"email":"mock@email.com"}'
-
-# agora o usuário pode comentar o equipamento 3
-curl -X POST http://localhost:5002/comentarios \
-  -H "Content-Type: application/json" \
-  -d '{"equipamento_id":3,"usuario_nome":"Usuário Mock","usuario_email":"mock@email.com","nota":5,"texto":"Ótima!"}'
-```
-
 ---
 
 ## 🧱 Código compartilhado (`core/`)
@@ -366,11 +327,3 @@ curl -X POST http://localhost:5002/comentarios \
 - `ler_paginacao(nome_cursor, padrao, maximo=50)`: lê `?<cursor>=N&limite=M` com valores seguros.
 - `ler_corpo_json()`: devolve o corpo como `dict` ou responde `400`.
 - `eh_inteiro(valor)`: `True` só para `int` de verdade (exclui `bool`).
-
----
-
-## 🔒 Observações de segurança e escopo
-
-- Projeto acadêmico: credenciais de desenvolvimento versionadas em `.env.example`, sem autenticação real (o e-mail identifica o usuário) e servidor de desenvolvimento do Flask (`python app.py`).
-- Todas as consultas usam parâmetros (`%s`), sem concatenar entrada do usuário em SQL.
-- Não há CORS configurado: o consumo previsto é pelo app mobile/desktop. Para rodar o app Flutter **no navegador** (`flutter run -d chrome`), seria preciso habilitar CORS nos serviços (por exemplo, com `flask-cors`).

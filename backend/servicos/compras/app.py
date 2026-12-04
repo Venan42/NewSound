@@ -50,9 +50,6 @@ def get_info():
 def get_carrinho(email):
     """
     Carrinho do usuário (vazio se ele ainda não adicionou nada).
-
-    Cada item traz o 'id' da linha no carrinho (usado para remover aquela
-    unidade) e o 'equipamento_id'. O mesmo equipamento pode aparecer várias vezes.
     """
     return jsonify(para_json(montar_carrinho(normalizar_email(email))))
 
@@ -61,9 +58,6 @@ def get_carrinho(email):
 def adicionar_ao_carrinho():
     """
     Adiciona uma unidade de um equipamento ao carrinho.
-
-    POST /carrinho
-    {"email": "mock@email.com", "equipamento_id": 3}
     """
     corpo = ler_corpo_json()
     email = normalizar_email(corpo.get("email"))
@@ -121,19 +115,11 @@ def remover_do_carrinho(email, id_item):
 def efetuar_compra():
     """
     Finaliza a compra de tudo o que está no carrinho do usuário.
-
-    POST /compras
-    {"email": "mock@email.com"}
-
-    Numa única transação: cria a compra, copia os itens do carrinho para
-    itens_compra e esvazia o carrinho. Se qualquer passo falhar, nada é gravado
-    e o carrinho continua como estava.
     """
     corpo = ler_corpo_json()
     email = normalizar_email(corpo.get("email"))
 
     with transacao() as cursor:
-        # FOR UPDATE: duas finalizações simultâneas não compram o mesmo carrinho duas vezes
         cursor.execute(
             "SELECT id FROM carrinho_itens WHERE usuario_email = %s ORDER BY id FOR UPDATE",
             (email,),
